@@ -109,5 +109,74 @@ await rejects("select ft2_enroll('p1@test',$1,'p1@test',$2)",/professeurs/,[opt,
 await db.query("select ft2_enroll('prof@test',$1,'p1@test',$2)",[opt,optExt[0].id]);passed++;
 await db.query("update ft2_sessions set allow_student_enrollment=true,closes_at=now()-interval '1 second' where id=$1",[opt]);
 await rejects("select ft2_enroll('p1@test',$1,'p1@test',$2)",/fermées/,[opt,optRem[1].id]);
+
+await db.exec("insert into ft2_people values ('other-prof@test','Autre prof',4,false)");
+async function checkCancellationPermissions(){
+ const session=(await db.query("select ft2_create_session('admin@test','Annulations',current_date+2,now()-interval '1 day',now()+interval '1 day',array[2],true,true) sid")).rows[0].sid;
+ const rem=await add(session,"Annulations rem","remediation");
+ const ext=await add(session,"Annulations ext","depassement");
+ const enroll=async (actor,pupil)=>db.query("select ft2_enroll($1,$2,$3,$4)",[actor,session,pupil,rem[0].id]);
+ const assignments=async ()=>(await db.query("select * from ft2_assignments where session_id=$1 order by id",[session])).rows;
+ await enroll("prof@test","p0@test");
+ await enroll("other-prof@test","p1@test");
+ await enroll("admin@test","p2@test");
+ await enroll("p3@test","p3@test");
+ await db.query("insert into ft2_assignments(session_id,email,activity_id,activity_name,period,source,created_by) values($1,'p4@test',$2,'pending',9,'automatic','admin@test')",[session,ext[0].id]);
+ const before=await assignments();
+ const ids=Object.fromEntries(before.map(a=>[a.email,a.id]));
+ const revision=await rev(session);
+ await db.exec("set role service_role");
+ for(const pupil of ["p1@test","p2@test","p3@test","p4@test"]){
+  await rejects("select ft2_cancel('prof@test',$1)",/que les inscriptions que vous avez créées/,[ids[pupil]]);
+ }
+ await rejects("select ft2_cancel('other-prof@test',$1)",/que les inscriptions que vous avez créées/,[ids["p0@test"]]);
+ await rejects("select ft2_cancel('p0@test',$1)",/propre/,[ids["p0@test"]]);
+ for(const actor of ["p4@test","unknown@test","",null]){
+  await rejects("select ft2_cancel($1,$2)",/propre/,[actor,ids["p3@test"]]);
+ }
+ assert.deepEqual(await assignments(),before);passed++;
+ assert.equal(await rev(session),revision);passed++;
+ await db.query("select ft2_cancel(' PROF@TEST ',$1)",[ids["p0@test"]]);
+ assert.equal((await assignments()).some(a=>a.id===ids["p0@test"]),false);passed++;
+ assert.equal(await rev(session),Number(revision)+1);passed++;
+ await db.query("select ft2_cancel('p3@test',$1)",[ids["p3@test"]]);
+ await enroll("p3@test","p3@test");
+ for(const assignment of await assignments()){
+  await db.query("select ft2_cancel(' ADMIN@TEST ',$1)",[assignment.id]);
+ }
+ assert.equal((await assignments()).length,0);passed++;
+ await enroll("prof@test","p0@test");
+ await enroll("p3@test","p3@test");
+ const remaining=await assignments();
+ const closedRevision=await rev(session);
+ for(const dates of [
+  "opens_at=now()+interval '1 hour',closes_at=now()+interval '1 day'",
+  "opens_at=now()-interval '1 day',closes_at=now()-interval '1 second'",
+  "opens_at=now()-interval '1 day',closes_at=now()+interval '1 day',status='finalized'",
+ ]){
+  await db.query(`update ft2_sessions set ${dates} where id=$1`,[session]);
+  for(const assignment of remaining){
+   for(const actor of [assignment.created_by,"admin@test"]){
+    await rejects("select ft2_cancel($1,$2)",/fermées/,[actor,assignment.id]);
+   }
+  }
+  assert.deepEqual(await assignments(),remaining);passed++;
+  assert.equal(await rev(session),closedRevision);passed++;
+ }
+ await db.exec("reset role");
+}
+// Cover both fresh installations and the standalone upgrade of an existing database.
+await checkCancellationPermissions();
+const migration=fs.readFileSync(new URL("../sql/02_cancel_permissions.sql",import.meta.url),"utf8");
+const beforeMigration=(await db.query("select * from ft2_assignments order by id")).rows;
+await db.exec(migration);
+await db.exec(migration);
+assert.deepEqual((await db.query("select * from ft2_assignments order by id")).rows,beforeMigration);passed++;
+await checkCancellationPermissions();
+for(const role of ["anon","authenticated"]){
+ await db.exec(`set role ${role}`);
+ await rejects("select ft2_cancel('admin@test',1)",/permission denied/);
+ await db.exec("reset role");
+}
 console.log(`${passed} SQL checks passed.`);
 await db.close();

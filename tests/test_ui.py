@@ -318,6 +318,41 @@ class UiTests(unittest.TestCase):
         at = self.render({"is_logged_in": True, "email": "student@test"}, students=True)
         self.assertNotIn("M'inscrire", [b.label for b in at.button])
 
+    def test_cancellation_permissions_by_role_and_origin(self):
+        cases = [
+            ("teacher", "prof@test", True),
+            ("teacher", "other-prof@test", False),
+            ("teacher", "admin@test", False),
+            ("student", "student@test", False),
+            ("automatic", "admin@test", False),
+        ]
+        for actor in ("prof@test", "admin@test"):
+            for source, creator, teacher_allowed in cases:
+                for status in ("open", "closed", "finalized"):
+                    with self.subTest(actor=actor, source=source, creator=creator, status=status):
+                        def customize(data):
+                            session = data["ft2_sessions"][0]
+                            session["closes_at"] = (NOW + timedelta(days=1)).isoformat()
+                            if status == "closed":
+                                session["closes_at"] = (NOW - timedelta(days=1)).isoformat()
+                            elif status == "finalized":
+                                session["status"] = "finalized"
+                            data["ft2_assignments"][0].update(source=source, created_by=creator)
+
+                        def interact(at, enrollment):
+                            at.multiselect[-1].set_value(["student@test"]).run()
+                            buttons = [b for b in at.button if b.label == "Annuler cette inscription"]
+                            allowed = actor == "admin@test" or teacher_allowed
+                            self.assertEqual(len(buttons), int(allowed))
+                            if allowed:
+                                self.assertEqual(buttons[0].disabled, status != "open")
+                            self.assertTrue(any("Math" in item.value for item in at.markdown))
+
+                        self.render(
+                            {"is_logged_in": True, "email": actor},
+                            customize=customize, interact=interact,
+                        )
+
     @staticmethod
     def enrollment_data(data):
         data["ft2_sessions"][0]["closes_at"] = (NOW + timedelta(days=1)).isoformat()

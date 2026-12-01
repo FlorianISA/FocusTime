@@ -56,7 +56,7 @@ Si aucune activité n’est proposée, vérifier les inscriptions existantes et 
 3. Cliquer sur « Annuler cette inscription ».
 4. Pour changer d’activité, effectuer ensuite une nouvelle inscription.
 
-Un professeur peut annuler une inscription manuelle faite par lui-même, un autre professeur ou l’élève. Les annulations sont possibles uniquement pendant les horaires d’inscription et avant la finalisation de la séance.
+Un professeur peut uniquement annuler les inscriptions qu’il a lui-même créées. Les inscriptions faites par un autre professeur, par un élève ou par la répartition automatique restent visibles, mais ne proposent pas de bouton d’annulation. Un administrateur peut annuler l’inscription de n’importe quel élève, quel qu’en soit l’auteur ou l’origine. Les annulations sont possibles uniquement pendant les horaires d’inscription et avant la finalisation de la séance.
 
 ### 3.3. Consulter les groupes
 

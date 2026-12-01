@@ -128,7 +128,9 @@ Deux cases à cocher à la création de la séance configurent les inscriptions.
 - « Autoriser les élèves à s'inscrire eux-mêmes » : `allow_student_enrollment`. Sans cette option, les élèves consultent uniquement leur planning.
 - « Autoriser les inscriptions aux dépassements » : `allow_enrichment_enrollment`. Les professeurs peuvent inscrire dans les dépassements ; les élèves aussi si la première option est activée. Sinon, seules les remédiations sont accessibles manuellement.
 
-Les élèves ne peuvent inscrire qu’eux-mêmes et annuler que leurs propres inscriptions (`source = student`). Ils ne peuvent pas retirer une inscription faite par un professeur. Les professeurs peuvent annuler les inscriptions manuelles des deux origines. Les inscriptions et annulations respectent les mêmes horaires pour tous et sont bloquées après finalisation. Les contrôles sont appliqués par les fonctions SQL, avec l’identité Microsoft transmise uniquement par le serveur Streamlit.
+Les élèves ne peuvent inscrire qu’eux-mêmes et annuler que leurs propres inscriptions (`source = student`). Ils ne peuvent pas retirer une inscription faite par un professeur. Les professeurs peuvent uniquement annuler les inscriptions qu’ils ont créées (`source = teacher` et `created_by` correspondant à leur compte). Les administrateurs peuvent annuler l’inscription de n’importe quel élève, y compris une affectation automatique. Les inscriptions et annulations respectent les mêmes horaires pour tous et sont bloquées après finalisation. Les contrôles sont appliqués dans l’interface et par la fonction SQL `ft2_cancel`, avec l’identité Microsoft transmise uniquement par le serveur Streamlit.
+
+Sur une base existante, exécuter `sql/02_cancel_permissions.sql` dans le SQL Editor de Supabase pour appliquer ces droits de désinscription. Cette migration conserve les données. Les nouvelles installations les incluent déjà dans `sql/01_schema.sql`.
 
 Le script `sql/01_schema.sql` reste un script d’installation initiale : ces champs et la nouvelle source `student` doivent être présents dans Supabase avant d’utiliser cette version. Il ne met pas à jour des tables déjà créées.
 

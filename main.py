@@ -523,6 +523,8 @@ tab_enroll, tab_groups = tabs[:2]
 with tab_enroll:
     if not can_enroll:
         st.info("Inscription et annulation disponibles pendant la période d'ouverture.")
+    if not admin:
+        st.caption("Vous pouvez uniquement annuler les inscriptions que vous avez créées.")
     degree_filter = st.selectbox(
         "Degré de l'élève",
         [1, 2, 3],
@@ -550,7 +552,10 @@ with tab_enroll:
                     row["period"], activity_details(activity_map[row["activity_id"]])
                 )
             )
-            if row["source"] in ("teacher", "student") and st.button(
+            can_cancel = admin or (
+                row["source"] == "teacher" and row["created_by"] == email
+            )
+            if can_cancel and st.button(
                 "Annuler cette inscription",
                 key="cancel_{}".format(row["id"]),
                 disabled=not can_enroll,
